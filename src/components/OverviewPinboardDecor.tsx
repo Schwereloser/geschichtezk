@@ -85,8 +85,11 @@ export function OverviewPinboardDecor({
   onSelectInstitution,
   onResumeTimeline,
 }: OverviewPinboardDecorProps) {
-  const threadPath = buildOverviewPixelThreadPath(overviewPins);
-  const hasCausalFocus = Boolean(highlightedCausalEvent && causalArrows.length > 0);
+  const hasCausalFocus = Boolean(highlightedCausalEvent);
+  const activeThreadPins = hasCausalFocus
+    ? overviewPins.slice(0, eventsCount)
+    : overviewPins;
+  const threadPath = buildOverviewPixelThreadPath(activeThreadPins);
 
   return (
     <>
@@ -95,7 +98,7 @@ export function OverviewPinboardDecor({
         <motion.svg
           aria-hidden="true"
           initial={false}
-          animate={{ opacity: isOverview ? (hasCausalFocus ? 0.25 : 0.88) : 0 }}
+          animate={{ opacity: isOverview ? (hasCausalFocus ? 0.16 : 0.88) : 0 }}
           transition={{ duration: 0.42, ease: ZOOM_EASE }}
           viewBox={`0 0 ${stageWidth} ${stageHeight}`}
           className="pointer-events-none select-none absolute inset-0 w-full h-full z-[5] overflow-visible"
@@ -192,11 +195,27 @@ export function OverviewPinboardDecor({
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#9E2424] font-semibold">
-                Gesamtübersicht · {eventsCount} Stationen &amp; 3 Bilanzen
+                {highlightedCausalEvent
+                  ? `Einordnung · ${highlightedCausalEvent.shortDate} ${highlightedCausalEvent.title}`
+                  : `Gesamtübersicht · ${eventsCount} Stationen & 3 Bilanzen`}
               </span>
-              <span className="hidden md:inline font-mono text-[10px] text-[#2C4E84]">
-                · Kachel anklicken zum Reinzoomen
-              </span>
+              {highlightedCausalEvent ? (
+                <span className="hidden md:inline-flex items-center gap-2 font-mono text-[10px] text-[#284B82]">
+                  <span className="text-[#2C4E84] font-semibold">
+                    ---▶ Ursache
+                  </span>
+                  <span className="text-[#9E2424] font-semibold">
+                    ──▶ Folge
+                  </span>
+                  <span className="text-[#284B82]/85">
+                    ◌ Indirekt (heller Ton)
+                  </span>
+                </span>
+              ) : (
+                <span className="hidden md:inline font-mono text-[10px] text-[#2C4E84]">
+                  · Kachel anklicken zum Reinzoomen
+                </span>
+              )}
             </div>
             <h1 className="font-serif text-base sm:text-xl lg:text-2xl font-bold text-[#173668] leading-tight truncate">
               Einrichtung und Sicherung der NS-Diktatur (1933–1934)
@@ -214,9 +233,10 @@ export function OverviewPinboardDecor({
                   e.stopPropagation();
                   onClearCausalHighlight();
                 }}
+                title="Einordnung zurücksetzen"
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FAF4E6] hover:bg-white text-[#173668] font-mono text-[11px] border border-[#2C4E84] hover:border-[#9E2424] transition-colors cursor-pointer touch-manipulation whitespace-nowrap"
               >
-                <span>Kette: {highlightedCausalEvent.shortDate}</span>
+                <span>Einordnung: {highlightedCausalEvent.shortDate}</span>
                 <X className="w-3.5 h-3.5 text-[#9E2424]" />
               </button>
             )}
@@ -235,8 +255,8 @@ export function OverviewPinboardDecor({
         </div>
       </motion.div>
 
-      {/* Slot 28: Institutionen-Wandel Card that Morphs directly into InstitutionsMap via layoutId */}
-      {isOverview && institutionCellRect.width > 0 && (
+      {/* Slot 28: Institutionen-Wandel Card that Morphs directly into InstitutionsMap via layoutId (excluded during Einordnung) */}
+      {isOverview && !highlightedCausalEvent && institutionCellRect.width > 0 && (
         <motion.button
           layoutId="institutions-board"
           type="button"

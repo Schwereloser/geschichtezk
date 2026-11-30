@@ -26,7 +26,6 @@ export default function App() {
   const visibleCount = useVisibleSlotCount();
   const [focusedIndex, setFocusedIndex] = useState(0);
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
-  const [causalHistory, setCausalHistory] = useState<string[]>([]);
   const [highlightedCausalEventId, setHighlightedCausalEventId] = useState<
     string | null
   >(null);
@@ -91,7 +90,6 @@ export default function App() {
 
   const handleManualGoToIndex = useCallback(
     (nextIndex: number) => {
-      setCausalHistory([]);
       handleGoToIndex(nextIndex);
     },
     [handleGoToIndex]
@@ -115,7 +113,6 @@ export default function App() {
     (eventId: string) => {
       const idx = TIMELINE_EVENTS.findIndex((ev) => ev.id === eventId);
       if (idx >= 0) {
-        setCausalHistory([]);
         handleGoToIndex(idx);
         setExpandedIds((prev) =>
           prev.includes(eventId) ? prev : [...prev, eventId]
@@ -125,50 +122,15 @@ export default function App() {
     [handleGoToIndex]
   );
 
-  const handleJumpCausal = useCallback(
-    (fromEventId: string, targetEventId: string) => {
-      const idx = TIMELINE_EVENTS.findIndex((ev) => ev.id === targetEventId);
-      if (idx >= 0) {
-        setCausalHistory((prev) => [...prev, fromEventId]);
-        handleGoToIndex(idx);
-        setExpandedIds((prev) =>
-          prev.includes(targetEventId) ? prev : [...prev, targetEventId]
-        );
-      }
-    },
-    [handleGoToIndex]
-  );
-
-  const handleReturnCausal = useCallback(() => {
-    setCausalHistory((prev) => {
-      if (prev.length === 0) return prev;
-      const previousId = prev[prev.length - 1];
-      const idx = TIMELINE_EVENTS.findIndex((ev) => ev.id === previousId);
-      if (idx >= 0) {
-        handleGoToIndex(idx);
-        setExpandedIds((exp) =>
-          exp.includes(previousId) ? exp : [...exp, previousId]
-        );
-      }
-      return prev.slice(0, -1);
-    });
-  }, [handleGoToIndex]);
-
   const handleOpenOverview = useCallback(() => {
     setAutoIntroActive(false);
     setIntroStage('overview');
   }, []);
 
-  const handleToggleCausalHighlight = useCallback(
-    (eventId: string, openOverview?: boolean) => {
-      if (openOverview) {
-        setHighlightedCausalEventId(eventId);
-        handleOpenOverview();
-        return;
-      }
-      setHighlightedCausalEventId((prev) =>
-        prev === eventId ? null : eventId
-      );
+  const handleOpenCausalOverview = useCallback(
+    (eventId: string) => {
+      setHighlightedCausalEventId(eventId);
+      handleOpenOverview();
     },
     [handleOpenOverview]
   );
@@ -176,7 +138,7 @@ export default function App() {
   const handleSelectOverviewSlot = useCallback(
     (slotIndex: number) => {
       setAutoIntroActive(false);
-      setCausalHistory([]);
+      setHighlightedCausalEventId(null);
       handleGoToIndex(slotIndex);
       if (
         typeof window !== 'undefined' &&
@@ -192,6 +154,7 @@ export default function App() {
 
   const handleResumeFromOverview = useCallback(() => {
     setAutoIntroActive(false);
+    setHighlightedCausalEventId(null);
     if (
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -228,9 +191,6 @@ export default function App() {
     );
   };
 
-  const causalOriginEventId =
-    causalHistory.length > 0 ? causalHistory[causalHistory.length - 1] : null;
-
   return (
     <MotionConfig reducedMotion="user">
       <div className="h-dvh w-screen overflow-hidden flex flex-col text-[#173668]">
@@ -244,7 +204,6 @@ export default function App() {
             expandedIds={expandedIds}
             introStage={introStage}
             highlightedCausalEventId={highlightedCausalEventId}
-            causalOriginEventId={causalOriginEventId}
             onSkipIntro={() => {
               setAutoIntroActive(false);
               setIntroStage('ready');
@@ -259,9 +218,7 @@ export default function App() {
             onJumpToPhase={handleJumpToPhase}
             onJumpToConclusion={handleJumpToConclusion}
             onJumpToEvent={handleJumpToEvent}
-            onJumpCausal={handleJumpCausal}
-            onReturnCausal={handleReturnCausal}
-            onToggleCausalHighlight={handleToggleCausalHighlight}
+            onOpenCausalOverview={handleOpenCausalOverview}
             onClearCausalHighlight={() => setHighlightedCausalEventId(null)}
           />
         </main>

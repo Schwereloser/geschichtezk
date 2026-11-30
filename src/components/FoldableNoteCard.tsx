@@ -1,7 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
-  ArrowRight,
   ArrowUpRight,
   BookMarked,
   ChevronDown,
@@ -13,12 +11,18 @@ import { AnimatePresence, motion } from 'motion/react';
 import { HistoricalPhase, TimelineEvent } from '../data/timelineData';
 import { ActorAvatar, ActorMiniProfile } from './ActorMiniProfile';
 
-export type CausalRole = 'focus' | 'cause' | 'effect' | 'muted' | null;
+export type CausalRole =
+  | 'focus'
+  | 'cause'
+  | 'effect'
+  | 'indirect-cause'
+  | 'indirect-effect'
+  | 'muted'
+  | null;
 
 interface FoldableNoteCardProps {
   event: TimelineEvent;
   phase: HistoricalPhase | undefined;
-  eventById: Map<string, TimelineEvent>;
   isExpanded: boolean;
   isCenter: boolean;
   isOverview: boolean;
@@ -27,20 +31,16 @@ interface FoldableNoteCardProps {
   maxCardHeight?: number;
   overviewHint?: string;
   causalRole?: CausalRole;
-  isCausalHighlighted?: boolean;
-  causalReturnEvent?: TimelineEvent | null;
+  causalLinkLabel?: string;
   onToggleExpand: (id: string) => void;
   onOverviewSelect?: () => void;
-  onJumpCausal?: (fromEventId: string, targetEventId: string) => void;
-  onReturnCausal?: () => void;
-  onToggleCausalHighlight?: (eventId: string, openOverview?: boolean) => void;
+  onOpenCausalOverview?: (eventId: string) => void;
   onOpenSources?: (eventId: string) => void;
 }
 
 export function FoldableNoteCard({
   event,
   phase,
-  eventById,
   isExpanded,
   isCenter,
   isOverview,
@@ -49,18 +49,84 @@ export function FoldableNoteCard({
   maxCardHeight = 480,
   overviewHint,
   causalRole = null,
-  isCausalHighlighted = false,
-  causalReturnEvent = null,
+  causalLinkLabel,
   onToggleExpand,
   onOverviewSelect,
-  onJumpCausal,
-  onReturnCausal,
-  onToggleCausalHighlight,
+  onOpenCausalOverview,
   onOpenSources,
 }: FoldableNoteCardProps) {
   const [selectedActorName, setSelectedActorName] = useState<string | null>(
     null
   );
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const actorSlipRef = useRef<HTMLDivElement | null>(null);
+  const savedScrollTopRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!isExpanded || isOverview) {
+      setSelectedActorName(null);
+      savedScrollTopRef.current = null;
+    }
+  }, [isExpanded, isOverview]);
+
+  useEffect(() => {
+    if (!isExpanded || isOverview) return;
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    if (selectedActorName) {
+      let rafId = 0;
+      const timerId = window.setTimeout(() => {
+        rafId = window.requestAnimationFrame(() => {
+          const currentContainer = scrollContainerRef.current;
+          const slip = actorSlipRef.current;
+          if (!currentContainer || !slip) return;
+          const containerRect = currentContainer.getBoundingClientRect();
+          const slipRect = slip.getBoundingClientRect();
+          const slipBottomInScroll =
+            currentContainer.scrollTop + (slipRect.bottom - containerRect.top);
+          const targetTop = Math.max(
+            0,
+            slipBottomInScroll - currentContainer.clientHeight + 14
+          );
+          if (targetTop > currentContainer.scrollTop) {
+            currentContainer.scrollTo({
+              top: targetTop,
+              behavior: 'smooth',
+            });
+          }
+        });
+      }, 45);
+
+      return () => {
+        window.clearTimeout(timerId);
+        if (rafId) window.cancelAnimationFrame(rafId);
+      };
+    }
+
+    if (savedScrollTopRef.current !== null) {
+      const restoreTop = savedScrollTopRef.current;
+      savedScrollTopRef.current = null;
+      const rafId = window.requestAnimationFrame(() => {
+        scrollContainerRef.current?.scrollTo({
+          top: restoreTop,
+          behavior: 'smooth',
+        });
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    }
+  }, [selectedActorName, isExpanded, isOverview]);
+
+  const handleSelectActor = (actorName: string) => {
+    if (selectedActorName === actorName) {
+      setSelectedActorName(null);
+      return;
+    }
+    if (selectedActorName === null && scrollContainerRef.current) {
+      savedScrollTopRef.current = scrollContainerRef.current.scrollTop;
+    }
+    setSelectedActorName(actorName);
+  };
 
   const totalVotes = event.voteResult
     ? event.voteResult.yes + event.voteResult.no
@@ -79,27 +145,44 @@ export function FoldableNoteCard({
 
   const causalSurfaceTone =
     causalRole === 'muted'
-      ? 'opacity-35 hover:opacity-90'
+      ? 'opacity-25 hover:opacity-85'
+      : causalRole === 'indirect-cause' || causalRole === 'indirect-effect'
+      ? 'opacity-80 hover:opacity-100'
       : 'opacity-100';
 
   const causalBorderClass =
     causalRole === 'focus'
       ? 'border-[#9E2424] ring-1 ring-[#9E2424]'
       : causalRole === 'cause'
-      ? 'border-[#2C4E84] ring-1 ring-[#2C4E84]/55'
+      ? 'border-[#2C4E84] ring-1 ring-[#2C4E84]/65'
       : causalRole === 'effect'
-      ? 'border-[#9E2424] ring-1 ring-[#9E2424]/45'
+      ? 'border-[#9E2424] ring-1 ring-[#9E2424]/55'
+      : causalRole === 'indirect-cause'
+      ? 'border-[#2C4E84]/45 border-dashed'
+      : causalRole === 'indirect-effect'
+      ? 'border-[#9E2424]/40 border-dashed'
       : isOverview
       ? 'border-[#B8A58B] hover:border-[#9E2424]'
       : 'border-[#C2B6A2]';
 
+  const causalIndirectWash =
+    causalRole === 'indirect-cause'
+      ? 'bg-[#E7EEF8]/55'
+      : causalRole === 'indirect-effect'
+      ? 'bg-[#FBECE8]/55'
+      : '';
+
   const causalTagText =
     causalRole === 'focus'
-      ? 'Kausalfokus'
+      ? 'Eingeordnet'
       : causalRole === 'cause'
-      ? '← Ursache'
+      ? causalLinkLabel ?? '← Ursache'
       : causalRole === 'effect'
-      ? 'Folge →'
+      ? causalLinkLabel ?? 'Folge →'
+      : causalRole === 'indirect-cause'
+      ? '◌ ind. Vorstufe'
+      : causalRole === 'indirect-effect'
+      ? 'ind. Folge ◌'
       : null;
 
   return (
@@ -162,7 +245,11 @@ export function FoldableNoteCard({
           />
         </svg>
 
-        <div className={isOverview ? 'relative flex-1 flex flex-col' : 'relative'}>
+        <div
+          className={`${
+            isOverview ? 'relative flex-1 flex flex-col' : 'relative'
+          } ${causalIndirectWash}`}
+        >
           <button
             type="button"
             disabled={!isOverview && !showControls}
@@ -231,6 +318,10 @@ export function FoldableNoteCard({
                         ? 'text-[#9E2424] font-semibold'
                         : causalRole === 'cause'
                         ? 'text-[#2C4E84] font-semibold'
+                        : causalRole === 'indirect-effect'
+                        ? 'text-[#9E2424]/75 font-medium'
+                        : causalRole === 'indirect-cause'
+                        ? 'text-[#2C4E84]/75 font-medium'
                         : ''
                     }`}
                   >
@@ -295,6 +386,7 @@ export function FoldableNoteCard({
       <AnimatePresence initial={false}>
         {isExpanded && !isOverview && (
           <motion.div
+            ref={scrollContainerRef}
             key="unfolded-sheet"
             initial={{ opacity: 0, y: -8, scaleY: 0.94 }}
             animate={{ opacity: 1, y: 0, scaleY: 1 }}
@@ -319,26 +411,6 @@ export function FoldableNoteCard({
               aria-hidden="true"
               className="pointer-events-none absolute top-0 left-0 right-0 h-5 bg-gradient-to-b from-[#4A3B28]/12 to-transparent"
             />
-
-            {/* Optional Return Breadcrumb after jumping via a Cause/Effect link */}
-            {causalReturnEvent && onReturnCausal && (
-              <button
-                type="button"
-                onClick={onReturnCausal}
-                className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#F3E7C2]/85 hover:bg-[#F3E7C2] border border-[#BFA878] text-[11px] font-mono text-[#173668] hover:text-[#9E2424] transition-colors cursor-pointer touch-manipulation"
-              >
-                <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-                  <ArrowLeft className="w-3.5 h-3.5 shrink-0 text-[#9E2424]" />
-                  <span className="truncate">
-                    Zurück zu {causalReturnEvent.shortDate} ·{' '}
-                    {causalReturnEvent.title}
-                  </span>
-                </span>
-                <span className="shrink-0 text-[10px] uppercase tracking-wider">
-                  Rücksprung
-                </span>
-              </button>
-            )}
 
             {/* Kurzüberblick */}
             <div className="space-y-1.5">
@@ -476,128 +548,7 @@ export function FoldableNoteCard({
               </div>
             )}
 
-            {/* Ursache & Wirkung (Direkte Verknüpfungen zu anderen Stationen) */}
-            {hasCausalLinks && (
-              <div className="pt-2.5 border-t border-[#D8CFC0] space-y-2">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <h3 className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#9E2424] font-semibold">
-                    Ursache &amp; Wirkung
-                  </h3>
-                  {onToggleCausalHighlight && (
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => onToggleCausalHighlight(event.id, false)}
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono border transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
-                          isCausalHighlighted
-                            ? 'bg-[#9E2424] border-[#681212] text-[#FAF4E6]'
-                            : 'bg-white/65 border-[#C2B6A2] text-[#173668] hover:border-[#9E2424] hover:text-[#9E2424]'
-                        }`}
-                      >
-                        <GitBranch className="w-3 h-3" />
-                        <span>
-                          {isCausalHighlighted
-                            ? 'Kette aktiv'
-                            : 'Kette markieren'}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onToggleCausalHighlight(event.id, true)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono border bg-white/65 border-[#C2B6A2] text-[#2C4E84] hover:border-[#9E2424] hover:text-[#9E2424] transition-colors cursor-pointer touch-manipulation whitespace-nowrap"
-                      >
-                        <span>In Übersicht</span>
-                        <ArrowUpRight className="w-3 h-3" />
-                      </button>
-                    </div>
-                  )}
-                </div>
 
-                <div
-                  className={`grid gap-2 ${
-                    hasCauses && hasEffects
-                      ? 'grid-cols-1 sm:grid-cols-2'
-                      : 'grid-cols-1'
-                  }`}
-                >
-                  {hasCauses && (
-                    <div className="space-y-1.5">
-                      <p className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-[#2C4E84]">
-                        <ArrowLeft className="w-3 h-3" />
-                        <span>Ermöglicht durch</span>
-                      </p>
-                      <div className="space-y-1.5">
-                        {event.causalLinks.causes.map((link) => {
-                          const target = eventById.get(link.targetEventId);
-                          if (!target) return null;
-                          return (
-                            <button
-                              key={link.targetEventId}
-                              type="button"
-                              onClick={() =>
-                                onJumpCausal?.(event.id, link.targetEventId)
-                              }
-                              className="w-full text-left bg-white/65 hover:bg-white border border-[#C6B8A2] hover:border-[#2C4E84] px-2.5 py-1.5 transition-colors cursor-pointer touch-manipulation group"
-                            >
-                              <div className="flex items-center justify-between gap-1.5 text-[10px] font-mono text-[#2C4E84]">
-                                <span className="truncate">
-                                  {target.shortDate} · {link.linkType}
-                                </span>
-                                <ArrowUpRight className="w-3 h-3 shrink-0 opacity-70 group-hover:opacity-100" />
-                              </div>
-                              <p className="mt-0.5 text-xs font-serif font-semibold text-[#173668] group-hover:text-[#2C4E84] leading-snug">
-                                {target.title}
-                              </p>
-                              <p className="mt-0.5 text-[11px] text-[#284B82] leading-snug">
-                                {link.rationale}
-                              </p>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {hasEffects && (
-                    <div className="space-y-1.5">
-                      <p className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-[#9E2424]">
-                        <span>Führte direkt zu</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </p>
-                      <div className="space-y-1.5">
-                        {event.causalLinks.effects.map((link) => {
-                          const target = eventById.get(link.targetEventId);
-                          if (!target) return null;
-                          return (
-                            <button
-                              key={link.targetEventId}
-                              type="button"
-                              onClick={() =>
-                                onJumpCausal?.(event.id, link.targetEventId)
-                              }
-                              className="w-full text-left bg-white/65 hover:bg-white border border-[#C6B8A2] hover:border-[#9E2424] px-2.5 py-1.5 transition-colors cursor-pointer touch-manipulation group"
-                            >
-                              <div className="flex items-center justify-between gap-1.5 text-[10px] font-mono text-[#9E2424]">
-                                <span className="truncate">
-                                  {target.shortDate} · {link.linkType}
-                                </span>
-                                <ArrowUpRight className="w-3 h-3 shrink-0 opacity-70 group-hover:opacity-100" />
-                              </div>
-                              <p className="mt-0.5 text-xs font-serif font-semibold text-[#173668] group-hover:text-[#9E2424] leading-snug">
-                                {target.title}
-                              </p>
-                              <p className="mt-0.5 text-[11px] text-[#284B82] leading-snug">
-                                {link.rationale}
-                              </p>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
 
             {/* Akteure (Klickbare Mini-Profile mit Personenfoto oder Partei-/Organisationslogo) */}
             {event.actors.length > 0 && (
@@ -622,11 +573,7 @@ export function FoldableNoteCard({
                       key={a.name}
                       actor={a}
                       isSelected={selectedActorName === a.name}
-                      onSelect={() =>
-                        setSelectedActorName((prev) =>
-                          prev === a.name ? null : a.name
-                        )
-                      }
+                      onSelect={() => handleSelectActor(a.name)}
                     />
                   ))}
                 </div>
@@ -635,6 +582,7 @@ export function FoldableNoteCard({
                 <AnimatePresence initial={false}>
                   {selectedActor && (
                     <motion.div
+                      ref={actorSlipRef}
                       key={selectedActor.name}
                       initial={{ opacity: 0, y: -4 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -678,14 +626,33 @@ export function FoldableNoteCard({
               </div>
             )}
 
-            {/* Einordnung */}
-            {event.contextNotes && event.contextNotes.length > 0 && (
-              <div className="pt-2 border-t border-[#D8CFC0]">
-                <ul className="space-y-0.5 text-[11px] text-[#284B82] leading-snug italic">
-                  {event.contextNotes.map((n, i) => (
-                    <li key={i}>· {n}</li>
-                  ))}
-                </ul>
+            {/* Einordnen (Inhaltliche Kontextnotiz + Verknüpfungen in Übersicht) */}
+            {((event.contextNotes && event.contextNotes.length > 0) ||
+              (hasCausalLinks && onOpenCausalOverview)) && (
+              <div className="pt-2 border-t border-[#D8CFC0] space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#2C4E84]">
+                    Einordnen
+                  </h3>
+                  {hasCausalLinks && onOpenCausalOverview && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenCausalOverview(event.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[10.5px] font-mono border bg-white/75 border-[#2C4E84]/60 text-[#173668] hover:border-[#9E2424] hover:text-[#9E2424] hover:bg-white transition-colors cursor-pointer touch-manipulation whitespace-nowrap"
+                    >
+                      <GitBranch className="w-3 h-3 text-[#9E2424] shrink-0" />
+                      <span>In Übersicht einordnen</span>
+                      <ArrowUpRight className="w-3 h-3 shrink-0" />
+                    </button>
+                  )}
+                </div>
+                {event.contextNotes && event.contextNotes.length > 0 && (
+                  <ul className="space-y-0.5 text-[11px] text-[#284B82] leading-snug italic">
+                    {event.contextNotes.map((n, i) => (
+                      <li key={i}>· {n}</li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
 

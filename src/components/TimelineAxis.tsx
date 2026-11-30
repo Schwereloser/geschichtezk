@@ -61,7 +61,6 @@ interface TimelineAxisProps {
   expandedIds: string[];
   introStage: IntroStage;
   highlightedCausalEventId: string | null;
-  causalOriginEventId: string | null;
   onSkipIntro: () => void;
   onOpenOverview: () => void;
   onSelectOverviewSlot: (slotIndex: number) => void;
@@ -73,9 +72,7 @@ interface TimelineAxisProps {
   onJumpToPhase: (phaseId: PhaseId) => void;
   onJumpToConclusion: () => void;
   onJumpToEvent: (eventId: string) => void;
-  onJumpCausal: (fromEventId: string, targetEventId: string) => void;
-  onReturnCausal: () => void;
-  onToggleCausalHighlight: (eventId: string, openOverview?: boolean) => void;
+  onOpenCausalOverview: (eventId: string) => void;
   onClearCausalHighlight: () => void;
 }
 
@@ -125,7 +122,6 @@ export function TimelineAxis({
   expandedIds,
   introStage,
   highlightedCausalEventId,
-  causalOriginEventId,
   onSkipIntro,
   onOpenOverview,
   onSelectOverviewSlot,
@@ -137,9 +133,7 @@ export function TimelineAxis({
   onJumpToPhase,
   onJumpToConclusion,
   onJumpToEvent,
-  onJumpCausal,
-  onReturnCausal,
-  onToggleCausalHighlight,
+  onOpenCausalOverview,
   onClearCausalHighlight,
 }: TimelineAxisProps) {
   const stageRef = useRef<HTMLElement | null>(null);
@@ -270,16 +264,51 @@ export function TimelineAxis({
   const highlightedCausalEvent = highlightedCausalEventId
     ? eventById.get(highlightedCausalEventId) ?? null
     : null;
-  const causalCauseIds = new Set(
-    highlightedCausalEvent?.causalLinks.causes.map((c) => c.targetEventId) ?? []
+  const isCausalOverviewActive = isOverview && Boolean(highlightedCausalEvent);
+  const causalCauseByTarget = new Map(
+    highlightedCausalEvent?.causalLinks.causes.map((c) => [
+      c.targetEventId,
+      c.linkType,
+    ]) ?? []
   );
-  const causalEffectIds = new Set(
-    highlightedCausalEvent?.causalLinks.effects.map((e) => e.targetEventId) ??
-      []
+  const causalEffectByTarget = new Map(
+    highlightedCausalEvent?.causalLinks.effects.map((e) => [
+      e.targetEventId,
+      e.linkType,
+    ]) ?? []
   );
-  const causalReturnEvent = causalOriginEventId
-    ? eventById.get(causalOriginEventId) ?? null
-    : null;
+
+  const indirectCauseIds = new Set<string>();
+  const indirectEffectIds = new Set<string>();
+  if (highlightedCausalEvent) {
+    for (const c of highlightedCausalEvent.causalLinks.causes) {
+      const parent = eventById.get(c.targetEventId);
+      if (!parent) continue;
+      for (const cc of parent.causalLinks.causes) {
+        if (
+          cc.targetEventId !== highlightedCausalEvent.id &&
+          !causalCauseByTarget.has(cc.targetEventId) &&
+          !causalEffectByTarget.has(cc.targetEventId)
+        ) {
+          indirectCauseIds.add(cc.targetEventId);
+        }
+      }
+    }
+    for (const e of highlightedCausalEvent.causalLinks.effects) {
+      const child = eventById.get(e.targetEventId);
+      if (!child) continue;
+      for (const ee of child.causalLinks.effects) {
+        if (
+          ee.targetEventId !== highlightedCausalEvent.id &&
+          !causalCauseByTarget.has(ee.targetEventId) &&
+          !causalEffectByTarget.has(ee.targetEventId) &&
+          !indirectCauseIds.has(ee.targetEventId)
+        ) {
+          indirectEffectIds.add(ee.targetEventId);
+        }
+      }
+    }
+  }
 
   const hasExpandedTimelineCard =
     !isOverview &&
@@ -609,17 +638,6 @@ export function TimelineAxis({
             >
               Bilanz &amp; Check
             </button>
-            {highlightedCausalEvent && (
-              <button
-                type="button"
-                onClick={onClearCausalHighlight}
-                title="Wirkungsketten-Markierung beenden"
-                className="px-2 py-1.5 text-[11px] font-mono inline-flex items-center gap-1 bg-[#FAF4E6] text-[#9E2424] border border-[#9E2424] hover:bg-white transition-colors cursor-pointer touch-manipulation whitespace-nowrap shrink-0"
-              >
-                <span>Kette: {highlightedCausalEvent.shortDate}</span>
-                <X className="w-3 h-3" />
-              </button>
-            )}
             <button
               type="button"
               onClick={onOpenOverview}
@@ -866,15 +884,29 @@ export function TimelineAxis({
             const ovRotate =
               (idx % 2 === 0 ? -1 : 1) * ((idx % 3) * 0.35 + 0.35);
 
-            const causalRole: CausalRole = !highlightedCausalEvent
-              ? null
-              : event.id === highlightedCausalEvent.id
-              ? 'focus'
-              : causalCauseIds.has(event.id)
-              ? 'cause'
-              : causalEffectIds.has(event.id)
-              ? 'effect'
-              : 'muted';
+            const causeType = causalCauseByTarget.get(event.id);
+            const effectType = causalEffectByTarget.get(event.id);
+            const isIndirectCause = indirectCauseIds.has(event.id);
+            const isIndirectEffect = indirectEffectIds.has(event.id);
+            const causalRole: CausalRole =
+              !isOverview || !highlightedCausalEvent
+                ? null
+                : event.id === highlightedCausalEvent.id
+                ? 'focus'
+                : causeType
+                ? 'cause'
+                : effectType
+                ? 'effect'
+                : isIndirectCause
+                ? 'indirect-cause'
+                : isIndirectEffect
+                ? 'indirect-effect'
+                : 'muted';
+            const causalLinkLabel = causeType
+              ? `← ${causeType}`
+              : effectType
+              ? `${effectType} →`
+              : undefined;
 
             return (
               <motion.div
@@ -930,7 +962,6 @@ export function TimelineAxis({
                 <FoldableNoteCard
                   event={event}
                   phase={phase}
-                  eventById={eventById}
                   isExpanded={isExpanded}
                   isCenter={isCenterStation && visibleCount === 3}
                   isOverview={isOverview}
@@ -939,15 +970,10 @@ export function TimelineAxis({
                   maxCardHeight={Math.max(200, tlTrackMaxH - pinStagger - 12)}
                   overviewHint={glossaryHintByIndex.get(idx)}
                   causalRole={causalRole}
-                  isCausalHighlighted={highlightedCausalEventId === event.id}
-                  causalReturnEvent={
-                    isCenterStation ? causalReturnEvent : null
-                  }
+                  causalLinkLabel={causalLinkLabel}
                   onToggleExpand={onToggleExpand}
                   onOverviewSelect={() => onSelectOverviewSlot(idx)}
-                  onJumpCausal={onJumpCausal}
-                  onReturnCausal={onReturnCausal}
-                  onToggleCausalHighlight={onToggleCausalHighlight}
+                  onOpenCausalOverview={onOpenCausalOverview}
                   onOpenSources={(id) =>
                     setSelectedSourceScope({ type: 'event', eventId: id })
                   }
@@ -1009,8 +1035,11 @@ export function TimelineAxis({
                     ? Math.max(260, tlTrackMaxH - pinStagger)
                     : 'auto',
                   rotate: isOverview ? ovRotate : 0,
+                  opacity: isCausalOverviewActive ? 0 : 1,
+                  scale: isCausalOverviewActive ? 0.92 : 1,
                 }}
                 transition={cardMotionTransition}
+                aria-hidden={isCausalOverviewActive || undefined}
                 style={{
                   position: 'absolute',
                   left: 0,
@@ -1020,7 +1049,11 @@ export function TimelineAxis({
                     : `${tlTrackMaxH - pinStagger}px`,
                   zIndex: isOverview ? 20 : isInConclusionZone ? 25 : 20,
                 }}
-                className="pointer-events-auto flex flex-col items-center min-h-0"
+                className={`${
+                  isCausalOverviewActive
+                    ? 'pointer-events-none'
+                    : 'pointer-events-auto'
+                } flex flex-col items-center min-h-0`}
               >
                 <div className="shrink-0 flex flex-col items-center -mb-2 relative z-30">
                   {isOverview ? (
@@ -1053,8 +1086,8 @@ export function TimelineAxis({
                   isExpandedArea={isInConclusionZone}
                   isCentered={isSlotCentered}
                   isOverview={isOverview}
-                  showControls={showControls}
-                  isCurrentlyVisible={isSlotVisible}
+                  showControls={showControls && !isCausalOverviewActive}
+                  isCurrentlyVisible={isSlotVisible && !isCausalOverviewActive}
                   onJumpToEvent={onJumpToEvent}
                   onFocusSelf={() =>
                     isOverview
