@@ -43,6 +43,7 @@ import {
 } from './OverviewPinboardDecor';
 import { PinnedSourceNoteModal } from './PinnedSourceNoteModal';
 import { SourceDirectoryModal } from './SourceDirectoryModal';
+import { buildSourceUrl, SourcePassageExcerpt } from './SourcePassageExcerpt';
 
 export type IntroStage =
   | 'overview'
@@ -1230,19 +1231,28 @@ export function TimelineAxis({
                 </p>
 
                 {activeGlossarySource && (
-                  <div className="mt-2.5 pt-2 border-t border-[#D2BE92] flex items-baseline justify-between gap-2 flex-wrap text-[11px] font-mono text-[#284B82]">
-                    <span>Quelle: {activeGlossarySource.citation}</span>
-                    {activeGlossarySource.url && (
-                      <a
-                        href={activeGlossarySource.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
-                      >
-                        <span>Beleg</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    )}
+                  <div className="mt-2.5 pt-2 border-t border-[#D2BE92] space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-2 flex-wrap text-[11px] font-mono text-[#284B82]">
+                      <span>Quelle: {activeGlossarySource.citation}</span>
+                      {activeGlossarySource.url && (
+                        <a
+                          href={buildSourceUrl(
+                            activeGlossarySource.url,
+                            activeGlossarySource.passage?.textFragment
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
+                        >
+                          <span>Beleg</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+                    <SourcePassageExcerpt
+                      passage={activeGlossarySource.passage}
+                      compact
+                    />
                   </div>
                 )}
               </motion.div>

@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   BookMarked,
   ExternalLink,
+  Highlighter,
   Library,
   Search,
   X,
@@ -20,6 +21,7 @@ import {
 } from '../data/sourcesData';
 import { TIMELINE_EVENTS } from '../data/timelineData';
 import { ActorAvatar } from './ActorMiniProfile';
+import { buildSourceUrl, SourcePassageExcerpt } from './SourcePassageExcerpt';
 
 type DirectoryFilter = 'stations' | 'primary' | 'glossary' | 'media';
 
@@ -45,6 +47,7 @@ export function SourceDirectoryModal({
 }: SourceDirectoryModalProps) {
   const [filter, setFilter] = useState<DirectoryFilter>('stations');
   const [query, setQuery] = useState('');
+  const [showPassages, setShowPassages] = useState(true);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -73,7 +76,8 @@ export function SourceDirectoryModal({
           ev.title.toLowerCase().includes(normalizedQuery) ||
           ev.dateLabel.toLowerCase().includes(normalizedQuery) ||
           text.toLowerCase().includes(normalizedQuery) ||
-          item.citation.toLowerCase().includes(normalizedQuery)
+          item.citation.toLowerCase().includes(normalizedQuery) ||
+          (item.passage?.excerpt ?? '').toLowerCase().includes(normalizedQuery)
         );
       });
       return { event: ev, items: matchingItems };
@@ -95,7 +99,8 @@ export function SourceDirectoryModal({
           return (
             spec.title.toLowerCase().includes(normalizedQuery) ||
             item.topicRef.toLowerCase().includes(normalizedQuery) ||
-            item.citation.toLowerCase().includes(normalizedQuery)
+            item.citation.toLowerCase().includes(normalizedQuery) ||
+            (item.passage?.excerpt ?? '').toLowerCase().includes(normalizedQuery)
           );
         });
         return { spec, items: matchingItems };
@@ -110,7 +115,8 @@ export function SourceDirectoryModal({
       if (!normalizedQuery) return true;
       return (
         slot.note.term.toLowerCase().includes(normalizedQuery) ||
-        source.citation.toLowerCase().includes(normalizedQuery)
+        source.citation.toLowerCase().includes(normalizedQuery) ||
+        (source.passage?.excerpt ?? '').toLowerCase().includes(normalizedQuery)
       );
     });
   }, [filter, normalizedQuery]);
@@ -230,16 +236,35 @@ export function SourceDirectoryModal({
                   })}
                 </div>
 
-                <label className="relative flex items-center sm:w-48">
-                  <Search className="w-3.5 h-3.5 text-[#2C4E84] absolute left-2 pointer-events-none" />
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Suchen …"
-                    className="w-full pl-7 pr-2 py-1 bg-[#FAF6EC] border border-[#B8A58B] focus:border-[#2C4E84] focus:outline-none text-xs text-[#173668] placeholder:text-[#284B82]/60"
-                  />
-                </label>
+                <div className="flex items-center gap-1.5">
+                  {filter !== 'media' && (
+                    <button
+                      type="button"
+                      onClick={() => setShowPassages((v) => !v)}
+                      aria-pressed={showPassages}
+                      title="Markierte Textpassagen in den Quellen ein-/ausblenden"
+                      className={`inline-flex items-center gap-1 px-2 py-1 font-mono text-[10px] border transition-colors cursor-pointer touch-manipulation shrink-0 ${
+                        showPassages
+                          ? 'bg-[#F5DA6B]/75 border-[#B59843] text-[#14284B] font-semibold'
+                          : 'bg-[#FAF6EC] border-[#C2B6A2] text-[#284B82] hover:border-[#2C4E84]'
+                      }`}
+                    >
+                      <Highlighter className="w-3 h-3 shrink-0" />
+                      <span>Passagen</span>
+                    </button>
+                  )}
+
+                  <label className="relative flex items-center flex-1 sm:w-44">
+                    <Search className="w-3.5 h-3.5 text-[#2C4E84] absolute left-2 pointer-events-none" />
+                    <input
+                      type="search"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Suchen …"
+                      className="w-full pl-7 pr-2 py-1 bg-[#FAF6EC] border border-[#B8A58B] focus:border-[#2C4E84] focus:outline-none text-xs text-[#173668] placeholder:text-[#284B82]/60"
+                    />
+                  </label>
+                </div>
               </div>
             </header>
 
@@ -307,26 +332,42 @@ export function SourceDirectoryModal({
                         </div>
                       </div>
 
-                      <div className="space-y-0.5">
-                        {items.map((item, idx) => (
-                          <div
-                            key={idx}
-                            className="flex items-baseline justify-between gap-2 text-[11px] text-[#284B82] leading-snug"
-                          >
-                            <span className="truncate">{item.citation}</span>
-                            {item.url && (
-                              <a
-                                href={item.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
-                              >
-                                <span>Beleg</span>
-                                <ExternalLink className="w-2.5 h-2.5" />
-                              </a>
-                            )}
-                          </div>
-                        ))}
+                      <div className="space-y-1.5">
+                        {items.map((item, idx) => {
+                          const targetUrl = buildSourceUrl(
+                            item.url,
+                            item.passage?.textFragment
+                          );
+                          return (
+                            <div key={idx}>
+                              <div className="flex items-baseline justify-between gap-2 text-[11px] text-[#284B82] leading-snug">
+                                <span className="truncate">{item.citation}</span>
+                                {targetUrl && (
+                                  <a
+                                    href={targetUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={
+                                      item.passage?.textFragment
+                                        ? 'Quelle an der markierten Stelle öffnen'
+                                        : 'Quelle öffnen'
+                                    }
+                                    className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
+                                  >
+                                    <span>Beleg</span>
+                                    <ExternalLink className="w-2.5 h-2.5" />
+                                  </a>
+                                )}
+                              </div>
+                              {showPassages && (
+                                <SourcePassageExcerpt
+                                  passage={item.passage}
+                                  compact
+                                />
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     </li>
                   ))}
@@ -341,7 +382,7 @@ export function SourceDirectoryModal({
                   </h3>
                   <ul className="divide-y divide-[#DDD1BE]">
                     {filteredConclusions.map(({ spec, items }) => (
-                      <li key={spec.id} className="py-2 space-y-0.5">
+                      <li key={spec.id} className="py-2 space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-serif text-xs font-bold text-[#173668]">
                             {spec.title}
@@ -360,14 +401,36 @@ export function SourceDirectoryModal({
                             <span>Notiz</span>
                           </button>
                         </div>
-                        {items.map((item, idx) => (
-                          <p
-                            key={idx}
-                            className="text-[11px] text-[#284B82] leading-snug"
-                          >
-                            {item.citation}
-                          </p>
-                        ))}
+                        {items.map((item, idx) => {
+                          const targetUrl = buildSourceUrl(
+                            item.url,
+                            item.passage?.textFragment
+                          );
+                          return (
+                            <div key={idx}>
+                              <div className="flex items-baseline justify-between gap-2 text-[11px] text-[#284B82] leading-snug">
+                                <span>{item.citation}</span>
+                                {targetUrl && (
+                                  <a
+                                    href={targetUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
+                                  >
+                                    <span>Beleg</span>
+                                    <ExternalLink className="w-2.5 h-2.5" />
+                                  </a>
+                                )}
+                              </div>
+                              {showPassages && (
+                                <SourcePassageExcerpt
+                                  passage={item.passage}
+                                  compact
+                                />
+                              )}
+                            </div>
+                          );
+                        })}
                       </li>
                     ))}
                   </ul>
@@ -377,32 +440,43 @@ export function SourceDirectoryModal({
               {/* Begriffe Tab */}
               {filteredGlossary.length > 0 && (
                 <ul className="divide-y divide-[#E2D8C6]">
-                  {filteredGlossary.map(({ slot, source }) => (
-                    <li
-                      key={slot.note.id}
-                      className="py-2 first:pt-1 flex items-baseline justify-between gap-2 flex-wrap text-xs"
-                    >
-                      <span>
-                        <strong className="font-serif text-[#173668]">
-                          {slot.note.term}
-                        </strong>{' '}
-                        <span className="text-[#284B82]">
-                          — {source?.citation}
-                        </span>
-                      </span>
-                      {source?.url && (
-                        <a
-                          href={source.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
-                        >
-                          <span>Beleg</span>
-                          <ExternalLink className="w-2.5 h-2.5" />
-                        </a>
-                      )}
-                    </li>
-                  ))}
+                  {filteredGlossary.map(({ slot, source }) => {
+                    const targetUrl = buildSourceUrl(
+                      source?.url,
+                      source?.passage?.textFragment
+                    );
+                    return (
+                      <li key={slot.note.id} className="py-2 first:pt-1">
+                        <div className="flex items-baseline justify-between gap-2 flex-wrap text-xs">
+                          <span>
+                            <strong className="font-serif text-[#173668]">
+                              {slot.note.term}
+                            </strong>{' '}
+                            <span className="text-[#284B82]">
+                              — {source?.citation}
+                            </span>
+                          </span>
+                          {targetUrl && (
+                            <a
+                              href={targetUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
+                            >
+                              <span>Beleg</span>
+                              <ExternalLink className="w-2.5 h-2.5" />
+                            </a>
+                          )}
+                        </div>
+                        {showPassages && (
+                          <SourcePassageExcerpt
+                            passage={source?.passage}
+                            compact
+                          />
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
 

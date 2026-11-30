@@ -11,6 +11,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { ResolvedSourceBundle } from '../data/sourcesData';
 import { ActorAvatar } from './ActorMiniProfile';
+import { buildSourceUrl, SourcePassageExcerpt } from './SourcePassageExcerpt';
 
 interface PinnedSourceNoteModalProps {
   bundle: ResolvedSourceBundle | null;
@@ -117,38 +118,50 @@ export function PinnedSourceNoteModal({
                     Fakten &amp; Rechtsgrundlagen
                   </h3>
                   <ul className="divide-y divide-[#E3D9C7]">
-                    {bundle.facts.map((fact, idx) => (
-                      <li key={idx} className="py-2 first:pt-1.5 last:pb-0.5">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="text-xs sm:text-[12.5px] font-medium text-[#173668] leading-snug">
-                            {fact.topicRef}
-                          </span>
-                          {fact.url && (
-                            <a
-                              href={fact.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
+                    {bundle.facts.map((fact, idx) => {
+                      const targetUrl = buildSourceUrl(
+                        fact.url,
+                        fact.passage?.textFragment
+                      );
+                      return (
+                        <li key={idx} className="py-2 first:pt-1.5 last:pb-0.5">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="text-xs sm:text-[12.5px] font-medium text-[#173668] leading-snug">
+                              {fact.topicRef}
+                            </span>
+                            {targetUrl && (
+                              <a
+                                href={targetUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={
+                                  fact.passage?.textFragment
+                                    ? 'Quelle an der markierten Stelle öffnen'
+                                    : 'Quelle öffnen'
+                                }
+                                className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
+                              >
+                                <span>Beleg</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-[#284B82] leading-snug">
+                            <span
+                              className={`font-mono text-[9.5px] uppercase tracking-wider mr-1.5 ${
+                                fact.kind === 'Primärquelle'
+                                  ? 'text-[#9E2424]'
+                                  : 'text-[#2C4E84]'
+                              }`}
                             >
-                              <span>Beleg</span>
-                              <ExternalLink className="w-2.5 h-2.5" />
-                            </a>
-                          )}
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-[#284B82] leading-snug">
-                          <span
-                            className={`font-mono text-[9.5px] uppercase tracking-wider mr-1.5 ${
-                              fact.kind === 'Primärquelle'
-                                ? 'text-[#9E2424]'
-                                : 'text-[#2C4E84]'
-                            }`}
-                          >
-                            {fact.kind} ·
-                          </span>
-                          {fact.citation}
-                        </p>
-                      </li>
-                    ))}
+                              {fact.kind} ·
+                            </span>
+                            {fact.citation}
+                          </p>
+                          <SourcePassageExcerpt passage={fact.passage} />
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
               )}
@@ -160,29 +173,41 @@ export function PinnedSourceNoteModal({
                     Zitate &amp; Wortlaut
                   </h3>
                   <ul className="divide-y divide-[#E3D9C7]">
-                    {bundle.quotes.map((quote, idx) => (
-                      <li key={idx} className="py-2 first:pt-1.5 last:pb-0.5">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="text-xs sm:text-[12.5px] font-medium text-[#173668] leading-snug">
-                            {quote.quoteRef}
-                          </span>
-                          {quote.url && (
-                            <a
-                              href={quote.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
-                            >
-                              <span>Fundstelle</span>
-                              <ExternalLink className="w-2.5 h-2.5" />
-                            </a>
-                          )}
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-[#284B82] leading-snug">
-                          {quote.citation}
-                        </p>
-                      </li>
-                    ))}
+                    {bundle.quotes.map((quote, idx) => {
+                      const targetUrl = buildSourceUrl(
+                        quote.url,
+                        quote.passage?.textFragment
+                      );
+                      return (
+                        <li key={idx} className="py-2 first:pt-1.5 last:pb-0.5">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="text-xs sm:text-[12.5px] font-medium text-[#173668] leading-snug">
+                              {quote.quoteRef}
+                            </span>
+                            {targetUrl && (
+                              <a
+                                href={targetUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={
+                                  quote.passage?.textFragment
+                                    ? 'Fundstelle an der markierten Passage öffnen'
+                                    : 'Fundstelle öffnen'
+                                }
+                                className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
+                              >
+                                <span>Fundstelle</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-[#284B82] leading-snug">
+                            {quote.citation}
+                          </p>
+                          <SourcePassageExcerpt passage={quote.passage} />
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
               )}
