@@ -21,7 +21,7 @@ import {
 import { TIMELINE_EVENTS } from '../data/timelineData';
 import { ActorAvatar } from './ActorMiniProfile';
 
-type DirectoryFilter = 'all' | 'primary' | 'reference' | 'media';
+type DirectoryFilter = 'stations' | 'primary' | 'glossary' | 'media';
 
 interface SourceDirectoryModalProps {
   isOpen: boolean;
@@ -31,10 +31,10 @@ interface SourceDirectoryModalProps {
 }
 
 const FILTER_OPTIONS: { id: DirectoryFilter; label: string }[] = [
-  { id: 'all', label: 'Alle' },
-  { id: 'primary', label: 'Primärquellen & Gesetze' },
-  { id: 'reference', label: 'Vorlage & Portale' },
-  { id: 'media', label: 'Bild- & Symbolarchive' },
+  { id: 'stations', label: 'Stationen (24)' },
+  { id: 'primary', label: 'Primärquellen' },
+  { id: 'glossary', label: 'Begriffe (8)' },
+  { id: 'media', label: 'Bildarchiv' },
 ];
 
 export function SourceDirectoryModal({
@@ -43,7 +43,7 @@ export function SourceDirectoryModal({
   onOpenScopeNote,
   onJumpToEvent,
 }: SourceDirectoryModalProps) {
-  const [filter, setFilter] = useState<DirectoryFilter>('all');
+  const [filter, setFilter] = useState<DirectoryFilter>('stations');
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -60,19 +60,12 @@ export function SourceDirectoryModal({
   const normalizedQuery = query.trim().toLowerCase();
 
   const filteredEvents = useMemo(() => {
-    if (filter === 'media') return [];
+    if (filter !== 'stations' && filter !== 'primary') return [];
     return TIMELINE_EVENTS.map((ev) => {
-      const spec = EVENT_SOURCES[ev.id] ?? { facts: [], quotes: [] };
-      const allItems = [...spec.facts, ...spec.quotes];
+      const spec = EVENT_SOURCES[ev.id] ?? { facts: [] };
+      const allItems = [...spec.facts, ...(spec.quotes ?? [])];
       const matchingItems = allItems.filter((item) => {
         if (filter === 'primary' && item.kind !== 'Primärquelle') return false;
-        if (
-          filter === 'reference' &&
-          item.kind !== 'Vorgegebene Vorlage' &&
-          item.kind !== 'Darstellung'
-        ) {
-          return false;
-        }
         if (!normalizedQuery) return true;
         const text =
           'topicRef' in item ? item.topicRef : item.quoteRef;
@@ -88,7 +81,7 @@ export function SourceDirectoryModal({
   }, [filter, normalizedQuery]);
 
   const filteredConclusions = useMemo(() => {
-    if (filter === 'media') return [];
+    if (filter !== 'stations') return [];
     const ids: ConclusionSourceId[] = [
       'conclusion-compare',
       'conclusion-pillars',
@@ -97,23 +90,11 @@ export function SourceDirectoryModal({
     return ids
       .map((id) => {
         const spec = CONCLUSION_SOURCES[id];
-        const allItems = [...spec.facts, ...spec.quotes];
-        const matchingItems = allItems.filter((item) => {
-          if (filter === 'primary' && item.kind !== 'Primärquelle')
-            return false;
-          if (
-            filter === 'reference' &&
-            item.kind !== 'Vorgegebene Vorlage' &&
-            item.kind !== 'Darstellung'
-          ) {
-            return false;
-          }
+        const matchingItems = spec.facts.filter((item) => {
           if (!normalizedQuery) return true;
-          const text =
-            'topicRef' in item ? item.topicRef : item.quoteRef;
           return (
             spec.title.toLowerCase().includes(normalizedQuery) ||
-            text.toLowerCase().includes(normalizedQuery) ||
+            item.topicRef.toLowerCase().includes(normalizedQuery) ||
             item.citation.toLowerCase().includes(normalizedQuery)
           );
         });
@@ -123,17 +104,9 @@ export function SourceDirectoryModal({
   }, [filter, normalizedQuery]);
 
   const filteredGlossary = useMemo(() => {
-    if (filter === 'media') return [];
+    if (filter !== 'glossary') return [];
     return getAllGlossaryWithSources().filter(({ slot, source }) => {
       if (!source) return false;
-      if (filter === 'primary' && source.kind !== 'Primärquelle') return false;
-      if (
-        filter === 'reference' &&
-        source.kind !== 'Vorgegebene Vorlage' &&
-        source.kind !== 'Darstellung'
-      ) {
-        return false;
-      }
       if (!normalizedQuery) return true;
       return (
         slot.note.term.toLowerCase().includes(normalizedQuery) ||
@@ -143,7 +116,7 @@ export function SourceDirectoryModal({
   }, [filter, normalizedQuery]);
 
   const filteredPhotos = useMemo(() => {
-    if (filter !== 'all' && filter !== 'media') return [];
+    if (filter !== 'media') return [];
     return getAllDirectoryPhotos().filter(({ photo }) => {
       if (!normalizedQuery) return true;
       return (
@@ -155,7 +128,7 @@ export function SourceDirectoryModal({
   }, [filter, normalizedQuery]);
 
   const filteredActors = useMemo(() => {
-    if (filter !== 'all' && filter !== 'media') return [];
+    if (filter !== 'media') return [];
     return Object.values(ACTOR_IMAGE_SOURCES).filter((actor) => {
       if (!normalizedQuery) return true;
       return (
@@ -196,27 +169,27 @@ export function SourceDirectoryModal({
             onPointerDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
             onWheel={(e) => e.stopPropagation()}
-            className="relative notepaper-sheet border border-[#9E8B6E] max-w-3xl w-full max-h-[86vh] flex flex-col shadow-[0_28px_62px_-12px_rgba(20,10,2,0.74)] text-[#173668]"
+            className="relative notepaper-sheet border border-[#9E8B6E] max-w-2xl w-full max-h-[84vh] flex flex-col shadow-[0_26px_58px_-12px_rgba(20,10,2,0.72)] text-[#173668]"
           >
             <span
               aria-hidden="true"
-              className="masking-tape w-14 h-3 -rotate-6 absolute -top-1.5 -left-2.5 z-20"
+              className="masking-tape w-12 h-2.5 -rotate-6 absolute -top-1.5 -left-2 z-20"
             />
             <span
               aria-hidden="true"
-              className="masking-tape w-14 h-3 rotate-6 absolute -top-1.5 -right-2.5 z-20"
+              className="masking-tape w-12 h-2.5 rotate-6 absolute -top-1.5 -right-2 z-20"
             />
 
             {/* Header + Filter Controls */}
-            <header className="shrink-0 px-4 sm:px-6 pt-4 pb-3 border-b border-[#C6B8A1] space-y-2.5">
+            <header className="shrink-0 px-4 sm:px-5 pt-4 pb-2.5 border-b border-[#C6B8A1] space-y-2.5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#2C4E84] font-semibold">
+                  <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.13em] text-[#2C4E84] font-semibold">
                     <Library className="w-3.5 h-3.5 text-[#2C4E84]" />
-                    <span>Quellenapparat · 1933–1934</span>
+                    <span>Quellenverzeichnis</span>
                   </div>
-                  <h2 className="mt-0.5 font-serif text-lg sm:text-xl font-bold text-[#173668] leading-tight">
-                    Gesamt-Quellenverzeichnis
+                  <h2 className="mt-0.5 font-serif text-base sm:text-lg font-bold text-[#173668] leading-tight">
+                    Alle Quellen auf einen Blick
                   </h2>
                 </div>
 
@@ -230,12 +203,11 @@ export function SourceDirectoryModal({
                 </button>
               </div>
 
-              {/* Filter Tabs & Search */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div
                   className="flex flex-wrap items-center gap-1"
                   role="tablist"
-                  aria-label="Quellenfilter"
+                  aria-label="Quellenbereiche"
                 >
                   {FILTER_OPTIONS.map((opt) => {
                     const active = filter === opt.id;
@@ -246,7 +218,7 @@ export function SourceDirectoryModal({
                         role="tab"
                         aria-selected={active}
                         onClick={() => setFilter(opt.id)}
-                        className={`px-2.5 py-1 font-mono text-[10.5px] border transition-colors cursor-pointer touch-manipulation ${
+                        className={`px-2.5 py-1 font-mono text-[10px] border transition-colors cursor-pointer touch-manipulation ${
                           active
                             ? 'bg-[#2C4E84] border-[#173668] text-[#FAF4E6] font-medium'
                             : 'bg-[#FAF6EC] border-[#C2B6A2] text-[#173668] hover:border-[#2C4E84]'
@@ -258,152 +230,122 @@ export function SourceDirectoryModal({
                   })}
                 </div>
 
-                <label className="relative flex items-center sm:w-56">
-                  <Search className="w-3.5 h-3.5 text-[#2C4E84] absolute left-2.5 pointer-events-none" />
+                <label className="relative flex items-center sm:w-48">
+                  <Search className="w-3.5 h-3.5 text-[#2C4E84] absolute left-2 pointer-events-none" />
                   <input
                     type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Station, Gesetz, Bild suchen …"
-                    className="w-full pl-8 pr-2.5 py-1 bg-[#FAF6EC] border border-[#B8A58B] focus:border-[#2C4E84] focus:outline-none text-xs text-[#173668] placeholder:text-[#284B82]/60"
+                    placeholder="Suchen …"
+                    className="w-full pl-7 pr-2 py-1 bg-[#FAF6EC] border border-[#B8A58B] focus:border-[#2C4E84] focus:outline-none text-xs text-[#173668] placeholder:text-[#284B82]/60"
                   />
                 </label>
               </div>
             </header>
 
             {/* Unified Scrollable Body */}
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain ipad-note-scroll px-4 sm:px-6 py-4 space-y-5">
-              {/* Basisquellen (when showing all or reference without query) */}
-              {(filter === 'all' || filter === 'reference') &&
-                !normalizedQuery && (
-                  <section className="bg-white/55 border border-[#C6B8A1] px-3.5 py-2.5 space-y-1 text-xs">
-                    <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#2C4E84] font-semibold">
-                      Zentrale Ausgangsbasis
-                    </h3>
-                    <p className="text-[#173668] leading-snug">
-                      · {BASE_PROJECT_SOURCES.handout}
-                    </p>
-                    <p className="text-[#284B82] leading-snug">
-                      · {BASE_PROJECT_SOURCES.rgbl}
-                    </p>
-                    <p className="text-[#284B82] leading-snug">
-                      · {BASE_PROJECT_SOURCES.protocol}
-                    </p>
-                  </section>
-                )}
-
-              {totalHits === 0 && (
-                <p className="text-xs font-mono text-[#284B82] py-6 text-center">
-                  Keine passenden Quelleneinträge für „{query}“ gefunden.
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain ipad-note-scroll px-4 sm:px-5 py-3 space-y-4">
+              {filter === 'stations' && !normalizedQuery && (
+                <p className="text-[11px] text-[#284B82] bg-white/55 border border-[#C6B8A1] px-3 py-2 leading-snug">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-[#2C4E84] font-semibold mr-1.5">
+                    Grundbasis:
+                  </span>
+                  {BASE_PROJECT_SOURCES.handout} · {BASE_PROJECT_SOURCES.rgbl} ·{' '}
+                  {BASE_PROJECT_SOURCES.protocol}
                 </p>
               )}
 
-              {/* Station Sources */}
-              {filteredEvents.length > 0 && (
-                <section aria-label="Quellen nach Station">
-                  <h3 className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#9E2424] font-semibold pb-1.5 border-b border-[#C6B8A1]">
-                    Stationen ({filteredEvents.length})
-                  </h3>
-                  <div className="divide-y divide-[#DDD1BE]">
-                    {filteredEvents.map(({ event, items }) => (
-                      <div key={event.id} className="py-3 space-y-1.5">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <div className="min-w-0">
-                            <span className="font-mono text-[10.5px] text-[#9E2424] font-semibold tabular-nums">
-                              {event.indexNumber} · {event.dateLabel}
-                            </span>
-                            <h4 className="font-serif text-sm font-bold text-[#173668] leading-snug">
-                              {event.title}
-                            </h4>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onOpenScopeNote({
-                                  type: 'event',
-                                  eventId: event.id,
-                                })
-                              }
-                              className="inline-flex items-center gap-1 px-2 py-0.5 border border-[#C2B6A2] bg-white/70 hover:border-[#2C4E84] font-mono text-[10px] text-[#2C4E84] hover:text-[#173668] cursor-pointer touch-manipulation"
-                            >
-                              <BookMarked className="w-3 h-3" />
-                              <span>Quellennotiz</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onJumpToEvent(event.id);
-                                onClose();
-                              }}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 border border-[#C2B6A2] bg-white/70 hover:border-[#9E2424] font-mono text-[10px] text-[#9E2424] cursor-pointer touch-manipulation"
-                            >
-                              <span>Station</span>
-                              <ArrowUpRight className="w-3 h-3" />
-                            </button>
-                          </div>
-                        </div>
-
-                        <ul className="space-y-1">
-                          {items.map((item, idx) => {
-                            const label =
-                              'topicRef' in item
-                                ? item.topicRef
-                                : item.quoteRef;
-                            return (
-                              <li
-                                key={idx}
-                                className="text-[11.5px] leading-snug text-[#173668] flex items-baseline justify-between gap-2 flex-wrap"
-                              >
-                                <span className="min-w-0">
-                                  <span className="font-mono text-[10px] text-[#2C4E84] mr-1.5">
-                                    [{item.kind}]
-                                  </span>
-                                  <span className="font-medium">{label}:</span>{' '}
-                                  <span className="text-[#284B82]">
-                                    {item.citation}
-                                  </span>
-                                </span>
-                                {item.url && (
-                                  <a
-                                    href={item.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
-                                  >
-                                    <span>Link</span>
-                                    <ExternalLink className="w-2.5 h-2.5" />
-                                  </a>
-                                )}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
-                </section>
+              {totalHits === 0 && (
+                <p className="text-xs font-mono text-[#284B82] py-6 text-center">
+                  Keine passenden Einträge gefunden.
+                </p>
               )}
 
-              {/* Conclusion Cards */}
+              {/* Stationen / Primärquellen */}
+              {filteredEvents.length > 0 && (
+                <ul className="divide-y divide-[#DDD1BE]">
+                  {filteredEvents.map(({ event, items }) => (
+                    <li key={event.id} className="py-2.5 first:pt-1 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="font-mono text-[10px] text-[#9E2424] font-semibold tabular-nums">
+                            {event.indexNumber} · {event.shortDate}
+                          </span>
+                          <span className="mx-1.5 text-[#B8A58B]">·</span>
+                          <span className="font-serif text-xs sm:text-[13px] font-bold text-[#173668]">
+                            {event.title}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenScopeNote({
+                                type: 'event',
+                                eventId: event.id,
+                              })
+                            }
+                            title="Als gepinnte Quellennotiz öffnen"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[#C2B6A2] bg-white/70 hover:border-[#2C4E84] font-mono text-[10px] text-[#2C4E84] cursor-pointer touch-manipulation"
+                          >
+                            <BookMarked className="w-3 h-3" />
+                            <span>Notiz</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onJumpToEvent(event.id);
+                              onClose();
+                            }}
+                            title="Zur Station springen"
+                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 border border-[#C2B6A2] bg-white/70 hover:border-[#9E2424] font-mono text-[10px] text-[#9E2424] cursor-pointer touch-manipulation"
+                          >
+                            <span>Station</span>
+                            <ArrowUpRight className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-0.5">
+                        {items.map((item, idx) => (
+                          <div
+                            key={idx}
+                            className="flex items-baseline justify-between gap-2 text-[11px] text-[#284B82] leading-snug"
+                          >
+                            <span className="truncate">{item.citation}</span>
+                            {item.url && (
+                              <a
+                                href={item.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
+                              >
+                                <span>Beleg</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {/* Abschluss-Bilanzen (im Stationen-Tab am Ende) */}
               {filteredConclusions.length > 0 && (
-                <section aria-label="Quellen der Abschluss-Bilanzen">
-                  <h3 className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#2C4E84] font-semibold pb-1.5 border-b border-[#C6B8A1]">
+                <section aria-label="Abschluss-Bilanzen">
+                  <h3 className="font-mono text-[10px] uppercase tracking-[0.13em] text-[#2C4E84] font-semibold pb-1 border-b border-[#C6B8A1]">
                     Abschluss-Bilanzen ({filteredConclusions.length})
                   </h3>
-                  <div className="divide-y divide-[#DDD1BE]">
+                  <ul className="divide-y divide-[#DDD1BE]">
                     {filteredConclusions.map(({ spec, items }) => (
-                      <div key={spec.id} className="py-2.5 space-y-1">
+                      <li key={spec.id} className="py-2 space-y-0.5">
                         <div className="flex items-center justify-between gap-2">
-                          <div>
-                            <span className="font-mono text-[10px] text-[#9E2424]">
-                              {spec.kicker}
-                            </span>
-                            <h4 className="font-serif text-sm font-bold text-[#173668]">
-                              {spec.title}
-                            </h4>
-                          </div>
+                          <span className="font-serif text-xs font-bold text-[#173668]">
+                            {spec.title}
+                          </span>
                           <button
                             type="button"
                             onClick={() =>
@@ -412,162 +354,145 @@ export function SourceDirectoryModal({
                                 conclusionId: spec.id,
                               })
                             }
-                            className="inline-flex items-center gap-1 px-2 py-0.5 border border-[#C2B6A2] bg-white/70 hover:border-[#2C4E84] font-mono text-[10px] text-[#2C4E84] cursor-pointer touch-manipulation"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[#C2B6A2] bg-white/70 hover:border-[#2C4E84] font-mono text-[10px] text-[#2C4E84] cursor-pointer touch-manipulation"
                           >
                             <BookMarked className="w-3 h-3" />
-                            <span>Quellennotiz</span>
+                            <span>Notiz</span>
                           </button>
                         </div>
-                        <ul className="space-y-1">
-                          {items.map((item, idx) => {
-                            const label =
-                              'topicRef' in item
-                                ? item.topicRef
-                                : item.quoteRef;
-                            return (
-                              <li
-                                key={idx}
-                                className="text-[11.5px] text-[#284B82] leading-snug"
-                              >
-                                <span className="font-medium text-[#173668]">
-                                  {label}:
-                                </span>{' '}
-                                {item.citation}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
-
-              {/* Glossary Terms */}
-              {filteredGlossary.length > 0 && (
-                <section aria-label="Quellen der Begriffsnotizen">
-                  <h3 className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#2C4E84] font-semibold pb-1.5 border-b border-[#C6B8A1]">
-                    Begriffsnotizen ({filteredGlossary.length})
-                  </h3>
-                  <ul className="divide-y divide-[#E2D8C6]">
-                    {filteredGlossary.map(({ slot, source }) => (
-                      <li
-                        key={slot.note.id}
-                        className="py-2 flex items-baseline justify-between gap-2 flex-wrap text-xs"
-                      >
-                        <span>
-                          <strong className="font-serif text-[#173668]">
-                            {slot.note.term}
-                          </strong>{' '}
-                          <span className="text-[#284B82]">
-                            — {source?.citation}
-                          </span>
-                        </span>
-                        {source?.url && (
-                          <a
-                            href={source.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
+                        {items.map((item, idx) => (
+                          <p
+                            key={idx}
+                            className="text-[11px] text-[#284B82] leading-snug"
                           >
-                            <span>Link</span>
-                            <ExternalLink className="w-2.5 h-2.5" />
-                          </a>
-                        )}
+                            {item.citation}
+                          </p>
+                        ))}
                       </li>
                     ))}
                   </ul>
                 </section>
               )}
 
-              {/* Archival Flanking Photos */}
-              {filteredPhotos.length > 0 && (
-                <section aria-label="Archivfotos der Pinnwand">
-                  <h3 className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#2C4E84] font-semibold pb-1.5 border-b border-[#C6B8A1]">
-                    Archivfotos auf der Pinnwand ({filteredPhotos.length})
-                  </h3>
-                  <ul className="divide-y divide-[#E2D8C6]">
-                    {filteredPhotos.map(({ photo, side, url }) => (
-                      <li
-                        key={photo.id}
-                        className="py-2 flex items-start gap-2.5 text-xs"
-                      >
-                        <img
-                          src={photo.src}
-                          alt={photo.caption}
-                          referrerPolicy="no-referrer"
-                          loading="lazy"
-                          className="w-12 h-9 object-cover border border-[#A69274] sepia-[0.2] shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span className="font-mono text-[10px] text-[#9E2424]">
-                              {photo.dateLabel} · Flanke {side}
-                            </span>
-                            {url && (
-                              <a
-                                href={url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
-                              >
-                                <span>Wikimedia</span>
-                                <ExternalLink className="w-2.5 h-2.5" />
-                              </a>
-                            )}
-                          </div>
-                          <p className="font-serif font-semibold text-[#173668] leading-snug">
-                            {photo.caption}
-                          </p>
-                          <p className="font-mono text-[10.5px] text-[#284B82]">
-                            {photo.sourceCredit}
-                          </p>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
+              {/* Begriffe Tab */}
+              {filteredGlossary.length > 0 && (
+                <ul className="divide-y divide-[#E2D8C6]">
+                  {filteredGlossary.map(({ slot, source }) => (
+                    <li
+                      key={slot.note.id}
+                      className="py-2 first:pt-1 flex items-baseline justify-between gap-2 flex-wrap text-xs"
+                    >
+                      <span>
+                        <strong className="font-serif text-[#173668]">
+                          {slot.note.term}
+                        </strong>{' '}
+                        <span className="text-[#284B82]">
+                          — {source?.citation}
+                        </span>
+                      </span>
+                      {source?.url && (
+                        <a
+                          href={source.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
+                        >
+                          <span>Beleg</span>
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               )}
 
-              {/* Actor Portraits & Organization Logos */}
-              {filteredActors.length > 0 && (
-                <section aria-label="Bild- und Symbolnachweise der Akteure">
-                  <h3 className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#2C4E84] font-semibold pb-1.5 border-b border-[#C6B8A1]">
-                    Akteursporträts &amp; Organisationszeichen (
-                    {filteredActors.length})
-                  </h3>
-                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 divide-y sm:divide-y-0 sm:gap-y-2 pt-2">
-                    {filteredActors.map((actor) => (
-                      <li
-                        key={actor.actorName}
-                        className="py-1.5 sm:py-1 flex items-start gap-2 border-b border-[#E8DEC8]"
-                      >
-                        <ActorAvatar name={actor.actorName} size="sm" />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-1.5">
-                            <span className="font-serif text-xs font-semibold text-[#173668] truncate">
-                              {actor.actorName}
-                            </span>
-                            {actor.url && (
-                              <a
-                                href={actor.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-0.5 font-mono text-[9.5px] text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
-                              >
-                                <span>Datei</span>
-                                <ExternalLink className="w-2.5 h-2.5" />
-                              </a>
-                            )}
-                          </div>
-                          <p className="text-[10.5px] font-mono text-[#284B82] leading-snug break-words">
-                            {actor.credit}
-                          </p>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
+              {/* Bildarchiv Tab */}
+              {filter === 'media' && (
+                <div className="space-y-4">
+                  {filteredPhotos.length > 0 && (
+                    <section>
+                      <h3 className="font-mono text-[10px] uppercase tracking-[0.13em] text-[#2C4E84] font-semibold pb-1 border-b border-[#C6B8A1]">
+                        Archivfotos ({filteredPhotos.length})
+                      </h3>
+                      <ul className="divide-y divide-[#E2D8C6]">
+                        {filteredPhotos.map(({ photo, url }) => (
+                          <li
+                            key={photo.id}
+                            className="py-2 flex items-center gap-2.5 text-xs"
+                          >
+                            <img
+                              src={photo.src}
+                              alt={photo.caption}
+                              referrerPolicy="no-referrer"
+                              loading="lazy"
+                              className="w-10 h-8 object-cover border border-[#A69274] sepia-[0.2] shrink-0"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-baseline justify-between gap-2">
+                                <span className="font-serif font-semibold text-[#173668] truncate">
+                                  {photo.caption}
+                                </span>
+                                {url && (
+                                  <a
+                                    href={url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
+                                  >
+                                    <span>Archiv</span>
+                                    <ExternalLink className="w-2.5 h-2.5" />
+                                  </a>
+                                )}
+                              </div>
+                              <p className="font-mono text-[10px] text-[#284B82] truncate">
+                                {photo.dateLabel} · {photo.sourceCredit}
+                              </p>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+
+                  {filteredActors.length > 0 && (
+                    <section>
+                      <h3 className="font-mono text-[10px] uppercase tracking-[0.13em] text-[#2C4E84] font-semibold pb-1 border-b border-[#C6B8A1]">
+                        Akteursporträts &amp; Logos ({filteredActors.length})
+                      </h3>
+                      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-2">
+                        {filteredActors.map((actor) => (
+                          <li
+                            key={actor.actorName}
+                            className="flex items-center gap-2 bg-white/50 border border-[#DDD1BE] px-2 py-1"
+                          >
+                            <ActorAvatar name={actor.actorName} size="sm" />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-baseline justify-between gap-1">
+                                <span className="font-serif text-[11px] font-semibold text-[#173668] truncate">
+                                  {actor.actorName}
+                                </span>
+                                {actor.url && (
+                                  <a
+                                    href={actor.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label={`Archivseite ${actor.actorName}`}
+                                    className="text-[#2C4E84] hover:text-[#9E2424] shrink-0"
+                                  >
+                                    <ExternalLink className="w-2.5 h-2.5" />
+                                  </a>
+                                )}
+                              </div>
+                              <p className="text-[9.5px] font-mono text-[#284B82] truncate">
+                                {actor.credit}
+                              </p>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+                </div>
               )}
             </div>
           </motion.section>
