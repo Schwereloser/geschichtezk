@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  BookMarked,
   ChevronDown,
   ChevronUp,
   GitBranch,
@@ -33,6 +34,7 @@ interface FoldableNoteCardProps {
   onJumpCausal?: (fromEventId: string, targetEventId: string) => void;
   onReturnCausal?: () => void;
   onToggleCausalHighlight?: (eventId: string, openOverview?: boolean) => void;
+  onOpenSources?: (eventId: string) => void;
 }
 
 export function FoldableNoteCard({
@@ -54,6 +56,7 @@ export function FoldableNoteCard({
   onJumpCausal,
   onReturnCausal,
   onToggleCausalHighlight,
+  onOpenSources,
 }: FoldableNoteCardProps) {
   const [selectedActorName, setSelectedActorName] = useState<string | null>(
     null
@@ -159,104 +162,125 @@ export function FoldableNoteCard({
           />
         </svg>
 
-        <button
-          type="button"
-          disabled={!isOverview && !showControls}
-          tabIndex={isOverview || (isCurrentlyVisible && showControls) ? 0 : -1}
-          onClick={(e) => {
-            if (isOverview) {
-              e.stopPropagation();
-              onOverviewSelect?.();
-            } else {
-              onToggleExpand(event.id);
-            }
-          }}
-          aria-expanded={!isOverview ? isExpanded : undefined}
-          className={`relative w-full text-left cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#9E2424] group disabled:cursor-pointer ${
-            isOverview
-              ? 'flex-1 flex flex-col justify-between px-2.5 py-2'
-              : 'px-3.5 sm:px-4 py-2'
-          }`}
-        >
-          {/* Unified Header Content (morphs cleanly with card dimensions) */}
-          <div className={isOverview ? 'flex-1 flex flex-col justify-between' : ''}>
-            <div>
-              <div className="flex items-center justify-between gap-1.5">
-                <span
-                  className={`inline-block font-mono font-semibold text-[#9E2424] tabular-nums truncate ${
-                    isOverview ? 'text-[10px] xl:text-[11px]' : 'text-[11px]'
-                  }`}
-                >
-                  {isOverview
-                    ? `${event.indexNumber} · ${event.shortDate}`
-                    : event.dateLabel}
-                </span>
-                {isOverview ? (
-                  <span className="font-mono text-[9px] text-[#2C4E84] shrink-0">
-                    P{phase?.numberLabel ?? '01'}
+        <div className={isOverview ? 'relative flex-1 flex flex-col' : 'relative'}>
+          <button
+            type="button"
+            disabled={!isOverview && !showControls}
+            tabIndex={isOverview || (isCurrentlyVisible && showControls) ? 0 : -1}
+            onClick={(e) => {
+              if (isOverview) {
+                e.stopPropagation();
+                onOverviewSelect?.();
+              } else {
+                onToggleExpand(event.id);
+              }
+            }}
+            aria-expanded={!isOverview ? isExpanded : undefined}
+            className={`relative w-full text-left cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#9E2424] group disabled:cursor-pointer ${
+              isOverview
+                ? 'flex-1 flex flex-col justify-between px-2.5 py-2'
+                : 'px-3.5 sm:px-4 py-2'
+            }`}
+          >
+            {/* Unified Header Content (morphs cleanly with card dimensions) */}
+            <div className={isOverview ? 'flex-1 flex flex-col justify-between' : ''}>
+              <div>
+                <div className="flex items-center justify-between gap-1.5">
+                  <span
+                    className={`inline-block font-mono font-semibold text-[#9E2424] tabular-nums truncate ${
+                      isOverview
+                        ? 'text-[10px] xl:text-[11px]'
+                        : `text-[11px] ${showControls && onOpenSources ? 'pr-7' : ''}`
+                    }`}
+                  >
+                    {isOverview
+                      ? `${event.indexNumber} · ${event.shortDate}`
+                      : event.dateLabel}
                   </span>
-                ) : (
-                  <span className="inline-flex items-center text-[#2C4E84] group-hover:text-[#173668]">
-                    {isExpanded ? (
-                      <ChevronUp className="w-4 h-4" />
-                    ) : (
-                      <ChevronDown className="w-4 h-4" />
-                    )}
-                  </span>
-                )}
-              </div>
-
-              <h2
-                className={`mt-1 font-serif font-semibold text-[#173668] leading-snug transition-colors ${
-                  isOverview
-                    ? 'text-[11px] sm:text-xs xl:text-[13px] line-clamp-2 group-hover:text-[#9E2424]'
-                    : 'text-base sm:text-[17px] leading-tight'
-                }`}
-              >
-                {event.title}
-              </h2>
-            </div>
-
-            {isOverview ? (
-              <div className="mt-1.5 pt-1 border-t border-[#D8CFC0] flex items-center justify-between gap-1 text-[9.5px] font-mono text-[#2C4E84]">
-                <span
-                  className={`truncate ${
-                    causalRole === 'focus' || causalRole === 'effect'
-                      ? 'text-[#9E2424] font-semibold'
-                      : causalRole === 'cause'
-                      ? 'text-[#2C4E84] font-semibold'
-                      : ''
-                  }`}
-                >
-                  {causalTagText ??
-                    overviewHint ??
-                    event.mechanismLabel.split(',')[0]}
-                </span>
-                <span className="text-[#9E2424] opacity-75 group-hover:opacity-100 shrink-0">
-                  →
-                </span>
-              </div>
-            ) : (
-              !isExpanded &&
-              phase && (
-                <div className="mt-2 pt-1.5 border-t border-[#D6CBBA] flex items-center justify-between gap-2 text-[10.5px] text-[#2C4E84]">
-                  <span>Phase {phase.numberLabel}</span>
-                  {causalTagText && (
-                    <span
-                      className={`font-mono text-[10px] font-semibold ${
-                        causalRole === 'cause'
-                          ? 'text-[#2C4E84]'
-                          : 'text-[#9E2424]'
-                      }`}
-                    >
-                      {causalTagText}
+                  {isOverview ? (
+                    <span className="font-mono text-[9px] text-[#2C4E84] shrink-0">
+                      P{phase?.numberLabel ?? '01'}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center text-[#2C4E84] group-hover:text-[#173668]">
+                      {isExpanded ? (
+                        <ChevronUp className="w-4 h-4" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4" />
+                      )}
                     </span>
                   )}
                 </div>
-              )
-            )}
-          </div>
-        </button>
+
+                <h2
+                  className={`mt-1 font-serif font-semibold text-[#173668] leading-snug transition-colors ${
+                    isOverview
+                      ? 'text-[11px] sm:text-xs xl:text-[13px] line-clamp-2 group-hover:text-[#9E2424]'
+                      : 'text-base sm:text-[17px] leading-tight'
+                  }`}
+                >
+                  {event.title}
+                </h2>
+              </div>
+
+              {isOverview ? (
+                <div className="mt-1.5 pt-1 border-t border-[#D8CFC0] flex items-center justify-between gap-1 text-[9.5px] font-mono text-[#2C4E84]">
+                  <span
+                    className={`truncate ${
+                      causalRole === 'focus' || causalRole === 'effect'
+                        ? 'text-[#9E2424] font-semibold'
+                        : causalRole === 'cause'
+                        ? 'text-[#2C4E84] font-semibold'
+                        : ''
+                    }`}
+                  >
+                    {causalTagText ??
+                      overviewHint ??
+                      event.mechanismLabel.split(',')[0]}
+                  </span>
+                  <span className="text-[#9E2424] opacity-75 group-hover:opacity-100 shrink-0">
+                    →
+                  </span>
+                </div>
+              ) : (
+                !isExpanded &&
+                phase && (
+                  <div className="mt-2 pt-1.5 border-t border-[#D6CBBA] flex items-center justify-between gap-2 text-[10.5px] text-[#2C4E84]">
+                    <span>Phase {phase.numberLabel}</span>
+                    {causalTagText && (
+                      <span
+                        className={`font-mono text-[10px] font-semibold ${
+                          causalRole === 'cause'
+                            ? 'text-[#2C4E84]'
+                            : 'text-[#9E2424]'
+                        }`}
+                      >
+                        {causalTagText}
+                      </span>
+                    )}
+                  </div>
+                )
+              )}
+            </div>
+          </button>
+
+          {!isOverview && showControls && onOpenSources && (
+            <button
+              type="button"
+              tabIndex={isCurrentlyVisible ? 0 : -1}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenSources(event.id);
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+              title="Quellen zu dieser Notiz anzeigen"
+              aria-label={`Quellen zu „${event.title}“ anzeigen`}
+              className="absolute top-[5px] right-9 sm:right-10 z-20 w-6 h-6 inline-flex items-center justify-center text-[#2C4E84]/85 hover:text-[#173668] hover:bg-[#2C4E84]/10 transition-colors cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2C4E84]"
+            >
+              <BookMarked className="w-3.5 h-3.5" strokeWidth={2} />
+            </button>
+          )}
+        </div>
 
         {/* Subtle Single Folded Paper Edge when collapsed in timeline */}
         {!isExpanded && !isOverview && (

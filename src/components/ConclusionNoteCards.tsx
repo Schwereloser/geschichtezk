@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Ban,
+  BookMarked,
   BookOpen,
   CheckCircle2,
   CheckSquare,
@@ -21,6 +22,7 @@ import {
   SnapshotStageId,
   SnapshotStatus,
 } from '../data/conclusionData';
+import { ConclusionSourceId } from '../data/sourcesData';
 
 interface BaseConclusionNoteProps {
   isExpandedArea: boolean;
@@ -30,6 +32,7 @@ interface BaseConclusionNoteProps {
   isCurrentlyVisible: boolean;
   onJumpToEvent: (eventId: string) => void;
   onFocusSelf: () => void;
+  onOpenSources?: (conclusionId: ConclusionSourceId) => void;
 }
 
 const SNAPSHOT_STATUS_META: Record<
@@ -80,6 +83,7 @@ function CollapsedConclusionCover({
   showControls,
   isCurrentlyVisible,
   onFocusSelf,
+  onOpenSources,
 }: {
   kicker: string;
   overviewLabel: string;
@@ -91,6 +95,7 @@ function CollapsedConclusionCover({
   showControls: boolean;
   isCurrentlyVisible: boolean;
   onFocusSelf: () => void;
+  onOpenSources?: () => void;
 }) {
   return (
     <article
@@ -109,62 +114,81 @@ function CollapsedConclusionCover({
         className="masking-tape w-9 h-2.5 rotate-12 absolute -top-1.5 -right-2"
       />
 
-      <button
-        type="button"
-        disabled={!isOverview && !showControls}
-        tabIndex={isOverview || (isCurrentlyVisible && showControls) ? 0 : -1}
-        onClick={(e) => {
-          e.stopPropagation();
-          onFocusSelf();
-        }}
-        className={`w-full text-left cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#9E2424] group ${
-          isOverview
-            ? 'flex-1 flex flex-col justify-between px-2.5 py-2'
-            : 'px-3.5 py-2.5'
-        }`}
-      >
-        <div>
-          <div className="flex items-center justify-between gap-1.5">
-            <span
-              className={`inline-block font-mono font-semibold text-[#9E2424] truncate ${
-                isOverview
-                  ? 'text-[9.5px] xl:text-[10px] uppercase tracking-wider'
-                  : 'text-[11px]'
-              }`}
-            >
-              {isOverview ? overviewLabel : kicker}
-            </span>
-            <Icon
-              className={`text-[#2C4E84] group-hover:text-[#9E2424] transition-colors shrink-0 ${
-                isOverview ? 'w-3 h-3' : 'w-4 h-4'
-              }`}
-            />
-          </div>
-
-          <h2
-            className={`mt-1 font-serif font-semibold text-[#173668] leading-snug ${
-              isOverview
-                ? 'text-[11px] sm:text-xs xl:text-[13px] font-bold line-clamp-2'
-                : 'text-base sm:text-[17px] leading-tight'
-            }`}
-          >
-            {title}
-          </h2>
-        </div>
-
-        <div
-          className={`mt-1.5 pt-1 border-t flex items-center justify-between text-[#2C4E84] ${
+      <div className={isOverview ? 'relative flex-1 flex flex-col' : 'relative'}>
+        <button
+          type="button"
+          disabled={!isOverview && !showControls}
+          tabIndex={isOverview || (isCurrentlyVisible && showControls) ? 0 : -1}
+          onClick={(e) => {
+            e.stopPropagation();
+            onFocusSelf();
+          }}
+          className={`w-full text-left cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#9E2424] group ${
             isOverview
-              ? 'border-[#D2BE92] text-[9.5px] font-mono'
-              : 'mt-2 pt-1.5 border-[#D6CBBA] text-[10.5px]'
+              ? 'flex-1 flex flex-col justify-between px-2.5 py-2'
+              : 'px-3.5 py-2.5'
           }`}
         >
-          <span className="truncate">{subtitle}</span>
-          <span className="font-mono text-[#9E2424] shrink-0 ml-2">
-            {isOverview ? '→' : 'Öffnen →'}
-          </span>
-        </div>
-      </button>
+          <div>
+            <div className="flex items-center justify-between gap-1.5">
+              <span
+                className={`inline-block font-mono font-semibold text-[#9E2424] truncate ${
+                  isOverview
+                    ? 'text-[9.5px] xl:text-[10px] uppercase tracking-wider'
+                    : `text-[11px] ${showControls && onOpenSources ? 'pr-7' : ''}`
+                }`}
+              >
+                {isOverview ? overviewLabel : kicker}
+              </span>
+              <Icon
+                className={`text-[#2C4E84] group-hover:text-[#9E2424] transition-colors shrink-0 ${
+                  isOverview ? 'w-3 h-3' : 'w-4 h-4'
+                }`}
+              />
+            </div>
+
+            <h2
+              className={`mt-1 font-serif font-semibold text-[#173668] leading-snug ${
+                isOverview
+                  ? 'text-[11px] sm:text-xs xl:text-[13px] font-bold line-clamp-2'
+                  : 'text-base sm:text-[17px] leading-tight'
+              }`}
+            >
+              {title}
+            </h2>
+          </div>
+
+          <div
+            className={`mt-1.5 pt-1 border-t flex items-center justify-between text-[#2C4E84] ${
+              isOverview
+                ? 'border-[#D2BE92] text-[9.5px] font-mono'
+                : 'mt-2 pt-1.5 border-[#D6CBBA] text-[10.5px]'
+            }`}
+          >
+            <span className="truncate">{subtitle}</span>
+            <span className="font-mono text-[#9E2424] shrink-0 ml-2">
+              {isOverview ? '→' : 'Öffnen →'}
+            </span>
+          </div>
+        </button>
+
+        {!isOverview && showControls && onOpenSources && (
+          <button
+            type="button"
+            tabIndex={isCurrentlyVisible ? 0 : -1}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenSources();
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            title="Quellen zu dieser Notiz anzeigen"
+            aria-label={`Quellen zu „${title}“ anzeigen`}
+            className="absolute top-[7px] right-9 z-20 w-6 h-6 inline-flex items-center justify-center text-[#2C4E84]/85 hover:text-[#173668] hover:bg-[#2C4E84]/10 transition-colors cursor-pointer touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2C4E84]"
+          >
+            <BookMarked className="w-3.5 h-3.5" strokeWidth={2} />
+          </button>
+        )}
+      </div>
 
       {!isOverview && (
         <div
@@ -187,6 +211,7 @@ export function ConclusionCompareNote({
   isCurrentlyVisible,
   onJumpToEvent,
   onFocusSelf,
+  onOpenSources,
 }: BaseConclusionNoteProps) {
   const [snapshotId, setSnapshotId] = useState<SnapshotStageId>('jan-30');
   const activeStage =
@@ -205,6 +230,9 @@ export function ConclusionCompareNote({
         showControls={showControls}
         isCurrentlyVisible={isCurrentlyVisible}
         onFocusSelf={onFocusSelf}
+        onOpenSources={
+          onOpenSources ? () => onOpenSources('conclusion-compare') : undefined
+        }
       />
     );
   }
@@ -237,9 +265,25 @@ export function ConclusionCompareNote({
       <div className="shrink-0 px-4 sm:px-6 pt-4 pb-3 border-b border-[#C6B8A1]">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
-            <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#9E2424] font-semibold">
-              Bilanz 1 · Zustandsvergleich
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#9E2424] font-semibold">
+                Bilanz 1 · Zustandsvergleich
+              </span>
+              {onOpenSources && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenSources('conclusion-compare');
+                  }}
+                  title="Quellen zu dieser Bilanz anzeigen"
+                  aria-label="Quellen zu Vorher / Nachher anzeigen"
+                  className="w-6 h-6 inline-flex items-center justify-center text-[#2C4E84]/85 hover:text-[#173668] hover:bg-[#2C4E84]/10 transition-colors cursor-pointer touch-manipulation"
+                >
+                  <BookMarked className="w-3.5 h-3.5" strokeWidth={2} />
+                </button>
+              )}
+            </div>
             <h2 className="mt-0.5 font-serif text-lg sm:text-xl font-bold text-[#173668] leading-tight">
               Vorher / Nachher (1933)
             </h2>
@@ -350,6 +394,7 @@ export function ConclusionPillarsNote({
   isCurrentlyVisible,
   onJumpToEvent,
   onFocusSelf,
+  onOpenSources,
 }: BaseConclusionNoteProps) {
   const [activePillarId, setActivePillarId] = useState<string>(
     POWER_PILLARS[0].id
@@ -371,6 +416,9 @@ export function ConclusionPillarsNote({
         showControls={showControls}
         isCurrentlyVisible={isCurrentlyVisible}
         onFocusSelf={onFocusSelf}
+        onOpenSources={
+          onOpenSources ? () => onOpenSources('conclusion-pillars') : undefined
+        }
       />
     );
   }
@@ -405,7 +453,23 @@ export function ConclusionPillarsNote({
           <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#9E2424] font-semibold">
             Bilanz 2 · Wirkungsweise
           </span>
-          <BookOpen className="w-4 h-4 text-[#2C4E84] shrink-0" />
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onOpenSources && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenSources('conclusion-pillars');
+                }}
+                title="Quellen zu dieser Bilanz anzeigen"
+                aria-label="Quellen zu Die 3 Säulen der Macht anzeigen"
+                className="w-6 h-6 inline-flex items-center justify-center text-[#2C4E84]/85 hover:text-[#173668] hover:bg-[#2C4E84]/10 transition-colors cursor-pointer touch-manipulation"
+              >
+                <BookMarked className="w-3.5 h-3.5" strokeWidth={2} />
+              </button>
+            )}
+            <BookOpen className="w-4 h-4 text-[#2C4E84] shrink-0" />
+          </div>
         </div>
         <h2 className="mt-0.5 font-serif text-lg sm:text-xl font-bold text-[#173668] leading-tight">
           Die 3 Säulen der Macht
@@ -506,6 +570,7 @@ export function ConclusionCheckNote({
   isCurrentlyVisible,
   onJumpToEvent,
   onFocusSelf,
+  onOpenSources,
 }: BaseConclusionNoteProps) {
   const [questionIndex, setQuestionIndex] = useState(0);
   const [selectedByQuestion, setSelectedByQuestion] = useState<
@@ -568,6 +633,9 @@ export function ConclusionCheckNote({
         showControls={showControls}
         isCurrentlyVisible={isCurrentlyVisible}
         onFocusSelf={onFocusSelf}
+        onOpenSources={
+          onOpenSources ? () => onOpenSources('conclusion-check') : undefined
+        }
       />
     );
   }
@@ -600,9 +668,25 @@ export function ConclusionCheckNote({
       <div className="shrink-0 px-4 sm:px-6 pt-4 pb-3 border-b border-[#C6B8A1]">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
-            <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#9E2424] font-semibold">
-              Bilanz 3 · Selbstkontrolle
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#9E2424] font-semibold">
+                Bilanz 3 · Selbstkontrolle
+              </span>
+              {onOpenSources && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenSources('conclusion-check');
+                  }}
+                  title="Quellen zu diesem Ankreuz-Check anzeigen"
+                  aria-label="Quellen zu Kurzer Ankreuz-Check anzeigen"
+                  className="w-6 h-6 inline-flex items-center justify-center text-[#2C4E84]/85 hover:text-[#173668] hover:bg-[#2C4E84]/10 transition-colors cursor-pointer touch-manipulation"
+                >
+                  <BookMarked className="w-3.5 h-3.5" strokeWidth={2} />
+                </button>
+              )}
+            </div>
             <h2 className="mt-0.5 font-serif text-lg sm:text-xl font-bold text-[#173668] leading-tight">
               Kurzer Ankreuz-Check
             </h2>

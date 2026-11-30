@@ -1,7 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, LayoutGrid, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookMarked,
+  BookOpen,
+  ExternalLink,
+  LayoutGrid,
+  X,
+} from 'lucide-react';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import corkTextureImg from '../assets/images/cork_board_texture_1794846395588.jpg';
+import {
+  getGlossarySource,
+  resolveSourceBundle,
+  SourceScope,
+} from '../data/sourcesData';
 import {
   BOARD_GLOSSARY_NOTES,
   ContextualBoardPhoto,
@@ -28,6 +41,8 @@ import {
   OverviewPinboardDecor,
   OverviewPinPoint,
 } from './OverviewPinboardDecor';
+import { PinnedSourceNoteModal } from './PinnedSourceNoteModal';
+import { SourceDirectoryModal } from './SourceDirectoryModal';
 
 export type IntroStage =
   | 'overview'
@@ -143,7 +158,17 @@ export function TimelineAxis({
     useState<ContextualBoardPhoto | null>(null);
   const [selectedGlossaryNote, setSelectedGlossaryNote] =
     useState<ContextualGlossaryNote | null>(null);
+  const [selectedSourceScope, setSelectedSourceScope] =
+    useState<SourceScope | null>(null);
+  const [isSourceDirectoryOpen, setIsSourceDirectoryOpen] = useState(false);
   const [institutionsCompact, setInstitutionsCompact] = useState(false);
+
+  const activeSourceBundle = selectedSourceScope
+    ? resolveSourceBundle(selectedSourceScope)
+    : null;
+  const activeGlossarySource = selectedGlossaryNote
+    ? getGlossarySource(selectedGlossaryNote.id)
+    : undefined;
 
   useEffect(() => {
     const el = stageRef.current;
@@ -655,17 +680,31 @@ export function TimelineAxis({
             </span>
             „{GUIDING_QUESTION}“
           </p>
-          <span className="font-mono text-[11px] text-[#2C4E84] tabular-nums shrink-0">
-            {isInConclusionZone || !centerEvent
-              ? `Abschluss: ${conclusionOffset + 1}/3 · ${activeConclusionLabel}`
-              : `Fokus: ${centerEvent.indexNumber}/${events.length} (${
-                  visibleEvents[0]?.shortDate ?? ''
-                }${
-                  visibleEvents.length > 1
-                    ? ` – ${visibleEvents[visibleEvents.length - 1]?.shortDate}`
-                    : ''
-                })`}
-          </span>
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedSourceScope(null);
+                setIsSourceDirectoryOpen(true);
+              }}
+              title="Gesamt-Quellenverzeichnis öffnen"
+              className="inline-flex items-center gap-1 font-mono text-[10.5px] text-[#2C4E84] hover:text-[#9E2424] transition-colors cursor-pointer touch-manipulation whitespace-nowrap"
+            >
+              <BookMarked className="w-3.5 h-3.5 shrink-0" />
+              <span>Quellen</span>
+            </button>
+            <span className="font-mono text-[11px] text-[#2C4E84] tabular-nums">
+              {isInConclusionZone || !centerEvent
+                ? `Abschluss: ${conclusionOffset + 1}/3 · ${activeConclusionLabel}`
+                : `Fokus: ${centerEvent.indexNumber}/${events.length} (${
+                    visibleEvents[0]?.shortDate ?? ''
+                  }${
+                    visibleEvents.length > 1
+                      ? ` – ${visibleEvents[visibleEvents.length - 1]?.shortDate}`
+                      : ''
+                  })`}
+            </span>
+          </div>
         </motion.div>
 
         {/* Bottom InstitutionsMap Layer (z-[5], morphs via layoutId from Overview Slot 28!) */}
@@ -908,6 +947,9 @@ export function TimelineAxis({
                   onJumpCausal={onJumpCausal}
                   onReturnCausal={onReturnCausal}
                   onToggleCausalHighlight={onToggleCausalHighlight}
+                  onOpenSources={(id) =>
+                    setSelectedSourceScope({ type: 'event', eventId: id })
+                  }
                 />
               </motion.div>
             );
@@ -1017,6 +1059,12 @@ export function TimelineAxis({
                     isOverview
                       ? onSelectOverviewSlot(idx)
                       : onCenterIndex(idx)
+                  }
+                  onOpenSources={(conclusionId) =>
+                    setSelectedSourceScope({
+                      type: 'conclusion',
+                      conclusionId,
+                    })
                   }
                 />
               </motion.div>
@@ -1180,10 +1228,48 @@ export function TimelineAxis({
                 <p className="mt-3 bg-[#FAF4E6]/85 border border-[#D2BE92] px-3.5 py-3 text-xs sm:text-sm text-[#173668] leading-relaxed">
                   {selectedGlossaryNote.definition}
                 </p>
+
+                {activeGlossarySource && (
+                  <div className="mt-2.5 pt-2 border-t border-[#D2BE92] flex items-baseline justify-between gap-2 flex-wrap text-[11px] font-mono text-[#284B82]">
+                    <span>Quelle: {activeGlossarySource.citation}</span>
+                    {activeGlossarySource.url && (
+                      <a
+                        href={activeGlossarySource.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[#2C4E84] hover:text-[#9E2424] underline shrink-0"
+                      >
+                        <span>Beleg</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                )}
               </motion.div>
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* Pinned Source Note Modal on Canvas */}
+        <PinnedSourceNoteModal
+          bundle={activeSourceBundle}
+          onClose={() => setSelectedSourceScope(null)}
+          onOpenDirectory={() => {
+            setSelectedSourceScope(null);
+            setIsSourceDirectoryOpen(true);
+          }}
+        />
+
+        {/* Central Filterable Source Directory Modal */}
+        <SourceDirectoryModal
+          isOpen={isSourceDirectoryOpen}
+          onClose={() => setIsSourceDirectoryOpen(false)}
+          onOpenScopeNote={(scope) => {
+            setIsSourceDirectoryOpen(false);
+            setSelectedSourceScope(scope);
+          }}
+          onJumpToEvent={onJumpToEvent}
+        />
       </section>
     </LayoutGroup>
   );
